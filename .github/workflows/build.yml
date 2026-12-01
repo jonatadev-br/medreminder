@@ -31,6 +31,8 @@ jobs:
           set -euo pipefail
           test -n "$KEYSTORE_B64" || { echo "::error::KEYSTORE_BASE64 nao configurado"; exit 1; }
           ( umask 077; echo "$KEYSTORE_B64" | base64 -d > app/release.p12 )
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
 
       - name: Build Release APK assinado
         env:
