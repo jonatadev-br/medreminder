@@ -26,22 +26,44 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Restaurar keystore de release
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" || { echo "::error::KEYSTORE_BASE64 nao configurado"; exit 1; }
+          ( umask 077; echo "$KEYSTORE_B64" | base64 -d > app/release.p12 )
+
+      - name: Build Release APK assinado
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Verificar assinatura
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+
+      - name: Checksum
+        run: sha256sum app/build/outputs/apk/release/app-release.apk > app-release.apk.sha256
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-release
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app-release.apk.sha256
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
         with:
-          tag_name: "apk-${{ github.run_number }}"
-          name: "MedReminder v1.0.0 (Build #${{ github.run_number }})"
-          files: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: "v1.1.${{ github.run_number }}"
+          name: "MedReminder v1.1.${{ github.run_number }}"
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            app-release.apk.sha256
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

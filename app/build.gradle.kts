@@ -17,10 +17,27 @@ android {
         versionName = "1.0.0"
     }
 
+    // Assinatura de release: keystore vem do CI (secret base64 -> release.p12) e a
+    // senha do ambiente. Sem as variaveis o build de release nao assina, em vez de
+    // publicar APK de debug.
+    val storePass: String? = System.getenv("KEYSTORE_PASSWORD")
+    signingConfigs {
+        if (file("release.p12").exists() && storePass != null) {
+            create("release") {
+                storeFile = file("release.p12")
+                storeType = "PKCS12"
+                storePassword = storePass
+                keyAlias = System.getenv("KEY_ALIAS") ?: "medreminder"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: storePass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
